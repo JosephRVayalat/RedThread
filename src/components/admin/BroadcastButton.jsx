@@ -10,11 +10,7 @@ export default function BroadcastButton({ requestId }) {
     setSending(true);
     setResult(null);
 
-    // TODO (YOU): this calls the deployed `dispatch-broadcast` Edge
-    // Function (see supabase/functions/dispatch-broadcast/index.ts).
-    // Deploy it first with: supabase functions deploy dispatch-broadcast
-    // and set its secrets (RESEND_API_KEY, TWILIO_*) with:
-    // supabase secrets set RESEND_API_KEY=... TWILIO_ACCOUNT_SID=... etc.
+    
     const { data, error } = await supabase.functions.invoke("dispatch-broadcast", {
       body: { requestId },
     });

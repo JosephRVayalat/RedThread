@@ -22,7 +22,7 @@ export default function AdminAnalyticsPage() {
   async function load() {
     setLoading(true);
 
-    // 1. Total donations arranged: completed pledges
+
     const { count: completedCount } = await supabase
       .from("request_pledges")
       .select("*", { count: "exact", head: true })
@@ -34,11 +34,7 @@ export default function AdminAnalyticsPage() {
       .select("*", { count: "exact", head: true })
       .eq("status", "fulfilled");
 
-    // 3. Donor response rate: willing+ pledges vs notifications sent.
-    // NOTE (YOU): this approximates "notified donors" using rows in
-    // `notifications` (one row is inserted per notified donor per
-    // broadcast by the Edge Function) — adjust the query if you want
-    // it scoped to a specific request instead of network-wide.
+
     const { count: pledgeCount } = await supabase
       .from("request_pledges")
       .select("*", { count: "exact", head: true });
@@ -56,7 +52,6 @@ export default function AdminAnalyticsPage() {
       responseRate,
     });
 
-    // 4. Active available pool grouped by blood type
     const { data: donors } = await supabase
       .from("donor_profiles")
       .select("blood_group")

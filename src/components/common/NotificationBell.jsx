@@ -21,9 +21,6 @@ export default function NotificationBell() {
       setNotifications(data ?? []);
     }
     load();
-
-    // TODO (YOU): enable Realtime replication on `notifications` too
-    // (Database -> Replication) so new alerts show up without a refresh.
     const channel = supabase
       .channel(`notifications-${user.id}`)
       .on(

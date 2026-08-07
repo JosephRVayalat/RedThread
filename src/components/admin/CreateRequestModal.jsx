@@ -32,9 +32,6 @@ export default function CreateRequestModal({ onClose, onCreated }) {
     }
     setSubmitting(true);
     setError(null);
-
-    // hospital_location is a PostGIS GEOGRAPHY(Point) column — Supabase's
-    // PostgREST accepts it as WKT text via the postgis-enabled cast below.
     const { data, error: insertError } = await supabase
       .from("blood_requests")
       .insert({

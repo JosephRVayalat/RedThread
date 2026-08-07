@@ -4,8 +4,7 @@ import L from "leaflet";
 import { Crosshair } from "lucide-react";
 import { useDonorLocation } from "../../hooks/useDonorLocation";
 
-// Leaflet's default marker icons reference image files that Vite doesn't
-// bundle automatically — point them at a CDN so the pin actually renders.
+
 const markerIcon = new L.Icon({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
   iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
@@ -22,17 +21,6 @@ function ClickHandler({ onPick }) {
   });
   return null;
 }
-
-/**
- * value: { lat, lng, address } | null
- * onChange: (value) => void
- *
- * TODO (YOU): This uses OpenStreetMap's free Nominatim API for reverse
- * geocoding (lat/lng -> address text), which is rate-limited and not
- * meant for production traffic. For a real deployment, swap
- * reverseGeocode() below for Google Maps Geocoding API, Mapbox, or
- * another paid geocoding provider and add its API key to .env.
- */
 export default function LocationPicker({ value, onChange }) {
   const [address, setAddress] = useState(value?.address ?? "");
   const { coords, locating, locate } = useDonorLocation();

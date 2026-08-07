@@ -9,14 +9,14 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Restore existing session on load
+    
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session?.user) fetchProfile(session.user.id);
       else setLoading(false);
     });
 
-    // Keep session in sync across tabs / token refresh
+    
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -45,12 +45,7 @@ export function AuthProvider({ children }) {
   }
 
   async function signUp({ email, password, fullName, phone }) {
-    // The public.profiles row is created automatically by a Postgres
-    // trigger (see supabase/migrations — handle_new_user) that reads
-    // full_name/phone out of this metadata payload. This is more
-    // reliable than inserting from the client, which breaks if you
-    // enable "Confirm email" in Supabase Auth settings (session is
-    // null pre-confirmation, so RLS blocks a direct insert).
+    
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
