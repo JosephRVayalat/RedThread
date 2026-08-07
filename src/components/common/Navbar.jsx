@@ -1,11 +1,29 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Droplet, LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { supabase } from "../../services/supabaseClient";
 import NotificationBell from "./NotificationBell";
 
 export default function Navbar() {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, profile, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
+  const [bloodGroup, setBloodGroup] = useState(null);
+
+  // Blood type only exists for donors (it lives in donor_profiles, not
+  // profiles) — admins won't have one, so this just stays null for them.
+  useEffect(() => {
+    if (!user || isAdmin) {
+      setBloodGroup(null);
+      return;
+    }
+    supabase
+      .from("donor_profiles")
+      .select("blood_group")
+      .eq("id", user.id)
+      .single()
+      .then(({ data }) => setBloodGroup(data?.blood_group ?? null));
+  }, [user, isAdmin]);
 
   async function handleSignOut() {
     await signOut();
@@ -40,6 +58,18 @@ export default function Navbar() {
               </Link>
             )}
             <NotificationBell />
+
+            {profile && (
+              <div className="flex items-center gap-2 pl-1">
+                <span className="text-sm font-medium text-gray-700">{profile.full_name}</span>
+                {bloodGroup && (
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-600">
+                    {bloodGroup}
+                  </span>
+                )}
+              </div>
+            )}
+
             <button
               onClick={handleSignOut}
               className="flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-brand-600"

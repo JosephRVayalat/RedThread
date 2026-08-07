@@ -7,7 +7,9 @@ const STATUS_STYLES = {
   cancelled: "bg-gray-100 text-gray-500",
 };
 
-export default function DonorPledgeList({ pledges, onUpdated }) {
+export default function DonorPledgeList({ pledges, request, onUpdated }) {
+  const requestIsOpen = request?.status === "open";
+
   async function updateStatus(pledgeId, status) {
     const { error } = await supabase
       .from("request_pledges")
@@ -17,6 +19,20 @@ export default function DonorPledgeList({ pledges, onUpdated }) {
       console.error(error.message);
       return;
     }
+
+    // Completing a pledge means one more unit was actually donated —
+    // bump units_fulfilled on the parent request, and auto-close the
+    // request once enough units have come in.
+    if (status === "completed" && request) {
+      const newFulfilled = Math.min(request.units_fulfilled + 1, request.units_required);
+      const newStatus = newFulfilled >= request.units_required ? "fulfilled" : request.status;
+      const { error: reqError } = await supabase
+        .from("blood_requests")
+        .update({ units_fulfilled: newFulfilled, status: newStatus })
+        .eq("id", request.id);
+      if (reqError) console.error(reqError.message);
+    }
+
     onUpdated?.();
   }
 
@@ -42,7 +58,10 @@ export default function DonorPledgeList({ pledges, onUpdated }) {
             <span className={`text-xs font-semibold px-2 py-1 rounded-full ${STATUS_STYLES[p.status]}`}>
               {p.status}
             </span>
-            {p.status === "willing" && (
+            {/* Once the request is fulfilled/cancelled, freeze further
+                pledge actions — no more confirming or completing donors
+                against a request that's already done. */}
+            {requestIsOpen && p.status === "willing" && (
               <button
                 onClick={() => updateStatus(p.id, "confirmed")}
                 className="text-xs font-semibold text-brand-600 hover:underline"
@@ -50,7 +69,7 @@ export default function DonorPledgeList({ pledges, onUpdated }) {
                 Confirm
               </button>
             )}
-            {p.status === "confirmed" && (
+            {requestIsOpen && p.status === "confirmed" && (
               <button
                 onClick={() => updateStatus(p.id, "completed")}
                 className="text-xs font-semibold text-green-600 hover:underline"

@@ -57,29 +57,34 @@ export default function RequestDetailPage() {
 
       {isAdmin && (
         <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3">
-            <BroadcastButton requestId={id} />
-            {request.status === "open" && (
-              <>
-                <button
-                  onClick={() => updateStatus("fulfilled")}
-                  className="text-sm font-semibold text-green-600 hover:underline"
-                >
-                  Mark fulfilled
-                </button>
-                <button
-                  onClick={() => updateStatus("cancelled")}
-                  className="text-sm font-semibold text-gray-500 hover:underline"
-                >
-                  Cancel request
-                </button>
-              </>
-            )}
-          </div>
+          {/* Broadcast + status actions only make sense while the
+              request is still open — freeze them once it's fulfilled
+              or cancelled so nothing more can be done against it. */}
+          {request.status === "open" ? (
+            <div className="flex items-center gap-3">
+              <BroadcastButton requestId={id} />
+              <button
+                onClick={() => updateStatus("fulfilled")}
+                className="text-sm font-semibold text-green-600 hover:underline"
+              >
+                Mark fulfilled
+              </button>
+              <button
+                onClick={() => updateStatus("cancelled")}
+                className="text-sm font-semibold text-gray-500 hover:underline"
+              >
+                Cancel request
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">
+              This request is {request.status} — no further action needed.
+            </p>
+          )}
 
           <div>
             <h2 className="font-display font-semibold text-lg mb-2">Donor pledges</h2>
-            <DonorPledgeList pledges={pledges} onUpdated={refresh} />
+            <DonorPledgeList pledges={pledges} request={request} onUpdated={refresh} />
           </div>
         </div>
       )}
