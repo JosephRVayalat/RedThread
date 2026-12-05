@@ -61,6 +61,10 @@ VITE_SUPABASE_URL=https://your-supabase-project.supabase.co
 
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 
+Set up the database:
+
+In the Supabase Dashboard -> SQL Editor, run each file in supabase/migrations in order (oldest first). If your project already has the first schema file applied, just run the newer ones.
+
 Start the development server:
 
 Bash
