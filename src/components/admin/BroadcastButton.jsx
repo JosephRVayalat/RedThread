@@ -21,7 +21,16 @@ export default function BroadcastButton({ requestId }) {
 
     setSending(false);
     if (error) {
-      setResult({ error: error.message });
+      // On a non-2xx reply, supabase-js only says "Edge Function returned
+      // a non-2xx status code"; the function's own message is in the body.
+      let message = error.message;
+      try {
+        const body = await error.context?.json();
+        if (body?.error) message = body.error;
+      } catch {
+        // body wasn't JSON; keep the generic message
+      }
+      setResult({ error: message });
       return;
     }
     setResult(data);
@@ -37,11 +46,22 @@ export default function BroadcastButton({ requestId }) {
         <Radio className="w-4 h-4" />
         {sending ? "Broadcasting…" : "Broadcast Alert"}
       </button>
-      {result?.notifiedCount === 0 && (
+      {result?.notifiedCount === 0 && !result?.alreadyNotifiedCount && (
         <p className="text-xs text-gray-500">No matching donors available nearby right now.</p>
       )}
+      {result?.notifiedCount === 0 && result?.alreadyNotifiedCount > 0 && (
+        <p className="text-xs text-gray-500">
+          All {result.alreadyNotifiedCount} eligible donors were already alerted. No new alerts sent.
+        </p>
+      )}
       {result?.notifiedCount > 0 && (
-        <p className="text-xs text-green-600">Notified {result.notifiedCount} eligible donors.</p>
+        <p className="text-xs text-green-600">
+          Notified {result.notifiedCount} eligible donors
+          {result.alreadyNotifiedCount > 0 && ` (${result.alreadyNotifiedCount} already alerted earlier)`}.
+        </p>
+      )}
+      {result?.failedSends > 0 && (
+        <p className="text-xs text-amber-600">{result.failedSends} SMS/email sends failed. Check the function logs.</p>
       )}
       {result?.error && <p className="text-xs text-urgent">{result.error}</p>}
     </div>
