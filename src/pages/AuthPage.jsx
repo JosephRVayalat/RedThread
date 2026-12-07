@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Droplet, MapPin } from "lucide-react";
+import { ArrowLeft, Bell, Droplet, MapPin } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../services/supabaseClient";
 import LocationPicker from "../components/donor/LocationPicker";
@@ -17,7 +17,7 @@ const FEATURES = [
 export default function AuthPage() {
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState("login"); // 'login' | 'register'
+  const [mode, setMode] = useState("login"); // 'login' | 'register' | 'forgot'
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -28,6 +28,7 @@ export default function AuthPage() {
   const [location, setLocation] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -37,6 +38,17 @@ export default function AuthPage() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    setNotice(null);
+
+    if (mode === "forgot") {
+      const { error } = await supabase.auth.resetPasswordForEmail(form.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      setSubmitting(false);
+      if (error) return setError(error.message);
+      setNotice("If an account exists for that email, we've sent a link to reset your password.");
+      return;
+    }
 
     if (mode === "login") {
       const { error } = await signIn({ email: form.email, password: form.password });
@@ -88,6 +100,13 @@ export default function AuthPage() {
   }
 
   const isRegister = mode === "register";
+  const isForgot = mode === "forgot";
+
+  function switchMode(m) {
+    setMode(m);
+    setError(null);
+    setNotice(null);
+  }
 
   return (
     <div className="flex min-h-screen flex-wrap bg-zinc-50">
@@ -119,26 +138,29 @@ export default function AuthPage() {
       <section className="flex min-w-0 flex-[1_1_520px] items-center justify-center px-4 py-12">
         <Card className="flex w-full max-w-md flex-col gap-6 p-8">
           <div className="flex flex-col gap-1.5">
-            <h2 className="text-2xl font-semibold">{isRegister ? "Become a donor" : "Welcome back"}</h2>
+            <h2 className="text-2xl font-semibold">
+              {isForgot ? "Reset your password" : isRegister ? "Become a donor" : "Welcome back"}
+            </h2>
             <p className="text-sm text-zinc-500">
-              {isRegister
-                ? "It takes a minute. You can pause alerts any time."
-                : "Sign in to see requests near you."}
+              {isForgot
+                ? "Enter your email and we'll send you a link to choose a new password."
+                : isRegister
+                  ? "It takes a minute. You can pause alerts any time."
+                  : "Sign in to see requests near you."}
             </p>
           </div>
 
-          <Segmented
-            className="w-full"
-            value={mode}
-            onChange={(m) => {
-              setMode(m);
-              setError(null);
-            }}
-            options={[
-              { value: "login", label: "Sign in" },
-              { value: "register", label: "Register" },
-            ]}
-          />
+          {!isForgot && (
+            <Segmented
+              className="w-full"
+              value={mode}
+              onChange={switchMode}
+              options={[
+                { value: "login", label: "Sign in" },
+                { value: "register", label: "Register" },
+              ]}
+            />
+          )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {isRegister && (
@@ -173,15 +195,32 @@ export default function AuthPage() {
                 onChange={(e) => update("email", e.target.value)}
               />
             </Field>
-            <Field label="Password">
-              <Input
-                required
-                type="password"
-                autoComplete={isRegister ? "new-password" : "current-password"}
-                value={form.password}
-                onChange={(e) => update("password", e.target.value)}
-              />
-            </Field>
+            {!isForgot && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="password" className="text-sm font-medium text-zinc-900">
+                    Password
+                  </label>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode("forgot")}
+                      className="text-[13px] font-medium text-blue-700 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <Input
+                  id="password"
+                  required
+                  type="password"
+                  autoComplete={isRegister ? "new-password" : "current-password"}
+                  value={form.password}
+                  onChange={(e) => update("password", e.target.value)}
+                />
+              </div>
+            )}
 
             {isRegister && (
               <>
@@ -218,10 +257,33 @@ export default function AuthPage() {
               </p>
             )}
 
+            {notice && (
+              <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+                {notice}
+              </p>
+            )}
+
             <Button type="submit" size="lg" disabled={submitting} className="mt-1 w-full">
-              {submitting ? "Please wait…" : isRegister ? "Create donor account" : "Sign in"}
+              {submitting
+                ? "Please wait…"
+                : isForgot
+                  ? "Send reset link"
+                  : isRegister
+                    ? "Create donor account"
+                    : "Sign in"}
             </Button>
           </form>
+
+          {isForgot && (
+            <button
+              type="button"
+              onClick={() => switchMode("login")}
+              className="flex items-center justify-center gap-1 text-sm font-medium text-blue-700 hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to sign in
+            </button>
+          )}
 
           <p className="text-center text-[13px] text-zinc-500">
             Hospital staff? Admin accounts are set up by the network team.
