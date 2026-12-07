@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { MapPin, Clock } from "lucide-react";
+import { Check, Clock, MapPin } from "lucide-react";
 import { supabase } from "../../services/supabaseClient";
 import { useAuth } from "../../context/AuthContext";
+import { Badge, Button, Card, Progress } from "../ui";
 
 export default function RequestCard({ request, alreadyPledged, onPledged }) {
   const { user } = useAuth();
@@ -23,45 +24,47 @@ export default function RequestCard({ request, alreadyPledged, onPledged }) {
     onPledged?.(request.request_id);
   }
 
+  const pct = Math.round((request.units_fulfilled / request.units_required) * 100);
+
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-col gap-3">
-      <div className="flex items-start justify-between">
-        <div>
-          <h3 className="font-display font-semibold text-gray-900">{request.hospital_name}</h3>
-          <p className="text-sm text-gray-500 flex items-center gap-1 mt-0.5">
-            <MapPin className="w-3.5 h-3.5" />
-            {request.hospital_address} · {request.distance_km} km away
-          </p>
+    <Card className="flex flex-wrap items-center gap-5 p-5">
+      <div className="flex h-14 w-14 flex-none items-center justify-center rounded-lg bg-red-50 font-display text-lg font-bold text-brand-600">
+        {request.blood_group}
+      </div>
+
+      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-body text-base font-semibold">{request.hospital_name}</h3>
+          <Badge tone={isUrgent ? "urgent" : "routine"}>{isUrgent ? "Urgent" : "Routine"}</Badge>
         </div>
-        <span
-          className={`text-xs font-semibold px-2 py-1 rounded-full ${
-            isUrgent
-              ? "bg-urgent-bg text-urgent animate-pulse"
-              : "bg-normal-bg text-normal"
-          }`}
-        >
-          {isUrgent ? "URGENT" : "NORMAL"}
-        </span>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-zinc-500">
+          <span className="flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+            {request.hospital_address} · {request.distance_km} km away
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+            Needed by {new Date(request.required_date).toLocaleDateString()}
+          </span>
+        </div>
+        <div className="flex max-w-sm items-center gap-3">
+          <Progress value={pct} urgent={isUrgent} />
+          <span className="whitespace-nowrap text-xs font-medium text-zinc-700">
+            {request.units_fulfilled} of {request.units_required} units
+          </span>
+        </div>
       </div>
 
-      <div className="flex items-center gap-4 text-sm text-gray-600">
-        <span className="font-semibold text-brand-600">{request.blood_group}</span>
-        <span>
-          {request.units_fulfilled}/{request.units_required} units fulfilled
-        </span>
-        <span className="flex items-center gap-1">
-          <Clock className="w-3.5 h-3.5" />
-          Needed by {new Date(request.required_date).toLocaleDateString()}
-        </span>
-      </div>
-
-      <button
-        onClick={pledge}
-        disabled={submitting || alreadyPledged}
-        className="mt-1 self-start px-4 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
-      >
-        {alreadyPledged ? "You've pledged" : submitting ? "Submitting…" : "I'm Willing to Donate"}
-      </button>
-    </div>
+      {alreadyPledged ? (
+        <Button variant="success" size="lg" disabled>
+          <Check className="h-4 w-4" aria-hidden="true" />
+          Pledged
+        </Button>
+      ) : (
+        <Button size="lg" onClick={pledge} disabled={submitting}>
+          {submitting ? "Submitting…" : "I can donate"}
+        </Button>
+      )}
+    </Card>
   );
 }

@@ -4,25 +4,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Signature palette: deep clinical red for urgency, calm blue for routine.
+        // RedThread palette: red for urgency and primary actions, blue for routine info and accents.
         urgent: {
           DEFAULT: "#DC2626",
           bg: "#FEF2F2",
         },
         normal: {
-          DEFAULT: "#2563EB",
+          DEFAULT: "#1D4ED8",
           bg: "#EFF6FF",
         },
         brand: {
           50: "#FEF2F2",
           100: "#FEE2E2",
-          500: "#B91C1C",
-          600: "#991B1B",
-          700: "#7F1D1D",
+          500: "#DC2626",
+          600: "#B91C1C",
+          700: "#991B1B",
         },
       },
       fontFamily: {
-        display: ["'Sora'", "sans-serif"],
+        display: ["'Inter Tight'", "Inter", "sans-serif"],
         body: ["'Inter'", "sans-serif"],
       },
     },

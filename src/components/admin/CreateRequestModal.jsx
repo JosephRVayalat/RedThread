@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { supabase } from "../../services/supabaseClient";
 import { useAuth } from "../../context/AuthContext";
 import LocationPicker from "../donor/LocationPicker";
+import { Button, Field, Input, Select } from "../ui";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -57,100 +58,92 @@ export default function CreateRequestModal({ onClose, onCreated }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-display font-bold text-lg">New Blood Request</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
-            <X className="w-5 h-5" />
-          </button>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-request-title"
+    >
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="mb-5 flex items-center justify-between">
+          <h2 id="new-request-title" className="text-lg font-semibold">
+            New blood request
+          </h2>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </Button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="text-sm font-medium text-gray-700">Hospital name</label>
-            <input
+          <Field label="Hospital name">
+            <Input
               required
               value={form.hospital_name}
               onChange={(e) => update("hospital_name", e.target.value)}
-              className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             />
-          </div>
+          </Field>
 
           <LocationPicker value={location} onChange={setLocation} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-sm font-medium text-gray-700">Blood group</label>
-              <select
-                value={form.blood_group}
-                onChange={(e) => update("blood_group", e.target.value)}
-                className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Blood group">
+              <Select value={form.blood_group} onChange={(e) => update("blood_group", e.target.value)}>
                 {BLOOD_GROUPS.map((bg) => (
                   <option key={bg} value={bg}>
                     {bg}
                   </option>
                 ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">Units required</label>
-              <input
+              </Select>
+            </Field>
+            <Field label="Units required">
+              <Input
                 type="number"
                 min={1}
                 required
                 value={form.units_required}
                 onChange={(e) => update("units_required", e.target.value)}
-                className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               />
-            </div>
+            </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-sm font-medium text-gray-700">Urgency</label>
-              <select
-                value={form.urgency}
-                onChange={(e) => update("urgency", e.target.value)}
-                className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="normal">Normal</option>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Urgency">
+              <Select value={form.urgency} onChange={(e) => update("urgency", e.target.value)}>
+                <option value="normal">Routine</option>
                 <option value="urgent">Urgent</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">Radius (km)</label>
-              <input
+              </Select>
+            </Field>
+            <Field label="Radius (km)">
+              <Input
                 type="number"
                 min={1}
                 value={form.radius_km}
                 onChange={(e) => update("radius_km", e.target.value)}
-                className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               />
-            </div>
+            </Field>
           </div>
 
-          <div>
-            <label className="text-sm font-medium text-gray-700">Required by</label>
-            <input
+          <Field label="Required by">
+            <Input
               type="datetime-local"
               required
               value={form.required_date}
               onChange={(e) => update("required_date", e.target.value)}
-              className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             />
-          </div>
+          </Field>
 
-          {error && <p className="text-sm text-urgent">{error}</p>}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {error}
+            </p>
+          )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-2 bg-brand-600 hover:bg-brand-700 disabled:bg-gray-300 text-white font-semibold rounded-lg py-2.5 text-sm"
-          >
-            {submitting ? "Creating…" : "Create Request"}
-          </button>
+          <Button type="submit" size="lg" disabled={submitting} className="mt-2 w-full">
+            {submitting ? "Creating…" : "Create request"}
+          </Button>
         </form>
       </div>
     </div>

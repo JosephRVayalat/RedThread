@@ -57,14 +57,14 @@ export default function LocationPicker({ value, onChange }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <label className="text-sm font-medium text-gray-700">Location</label>
+        <span className="text-sm font-medium text-zinc-900">Location</span>
         <button
           type="button"
           onClick={handleUseMyLocation}
           disabled={locating}
-          className="flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+          className="flex items-center gap-1.5 rounded-md border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-60"
         >
-          <Crosshair className="w-3.5 h-3.5" />
+          <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
           {locating ? "Locating…" : "Use my location"}
         </button>
       </div>
@@ -85,10 +85,11 @@ export default function LocationPicker({ value, onChange }) {
           setAddress(e.target.value);
           if (value) onChange({ ...value, address: e.target.value });
         }}
+        aria-label="Address"
         placeholder="Formatted address (auto-filled, editable)"
-        className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+        className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm placeholder:text-zinc-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-600"
       />
-      <p className="text-xs text-gray-400">Click the map to drop a pin, or use your current location.</p>
+      <p className="text-xs text-zinc-500">Click the map to drop a pin, or use your current location.</p>
     </div>
   );
 }
