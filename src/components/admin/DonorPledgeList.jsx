@@ -1,11 +1,6 @@
 import { supabase } from "../../services/supabaseClient";
+import { Badge, Button, Card, PLEDGE_STATUS_TONE } from "../ui";
 
-const STATUS_STYLES = {
-  willing: "bg-yellow-100 text-yellow-700",
-  confirmed: "bg-blue-100 text-blue-700",
-  completed: "bg-green-100 text-green-700",
-  cancelled: "bg-gray-100 text-gray-500",
-};
 
 export default function DonorPledgeList({ pledges, request, onUpdated }) {
   const requestIsOpen = request?.status === "open";
@@ -37,49 +32,59 @@ export default function DonorPledgeList({ pledges, request, onUpdated }) {
   }
 
   if (pledges.length === 0) {
-    return <p className="text-sm text-gray-400">No donors have pledged yet.</p>;
+    return (
+      <Card className="px-6 py-10 text-center text-sm text-zinc-500">
+        No donors have pledged yet. Send an alert to reach donors nearby.
+      </Card>
+    );
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      {pledges.map((p) => (
-        <div
-          key={p.id}
-          className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2"
-        >
-          <div>
-            <p className="text-sm font-medium">{p.donor_profiles?.profiles?.full_name ?? "Unknown donor"}</p>
-            <p className="text-xs text-gray-500">
-              {p.donor_profiles?.blood_group} · {p.donor_profiles?.profiles?.phone}
-            </p>
-          </div>
+    <Card className="overflow-hidden">
+      <ul className="divide-y divide-zinc-100">
+        {pledges.map((p) => {
+          const name = p.donor_profiles?.profiles?.full_name ?? "Unknown donor";
+          return (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-100 text-xs font-semibold text-blue-700">
+                  {name
+                    .split(" ")
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0].toUpperCase())
+                    .join("")}
+                </span>
+                <div>
+                  <p className="text-sm font-medium">{name}</p>
+                  <p className="text-xs text-zinc-500">
+                    <span className="font-semibold text-brand-600">{p.donor_profiles?.blood_group}</span>
+                    {" · "}
+                    {p.donor_profiles?.profiles?.phone}
+                  </p>
+                </div>
+              </div>
 
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-semibold px-2 py-1 rounded-full ${STATUS_STYLES[p.status]}`}>
-              {p.status}
-            </span>
-            {/* Once the request is fulfilled/cancelled, freeze further
-                pledge actions — no more confirming or completing donors
-                against a request that's already done. */}
-            {requestIsOpen && p.status === "willing" && (
-              <button
-                onClick={() => updateStatus(p.id, "confirmed")}
-                className="text-xs font-semibold text-brand-600 hover:underline"
-              >
-                Confirm
-              </button>
-            )}
-            {requestIsOpen && p.status === "confirmed" && (
-              <button
-                onClick={() => updateStatus(p.id, "completed")}
-                className="text-xs font-semibold text-green-600 hover:underline"
-              >
-                Mark completed
-              </button>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={PLEDGE_STATUS_TONE[p.status]}>{p.status}</Badge>
+                {/* Once the request is fulfilled/cancelled, freeze further
+                    pledge actions — no more confirming or completing donors
+                    against a request that's already done. */}
+                {requestIsOpen && p.status === "willing" && (
+                  <Button variant="outline" size="sm" onClick={() => updateStatus(p.id, "confirmed")}>
+                    Confirm
+                  </Button>
+                )}
+                {requestIsOpen && p.status === "confirmed" && (
+                  <Button variant="secondary" size="sm" onClick={() => updateStatus(p.id, "completed")}>
+                    Mark completed
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

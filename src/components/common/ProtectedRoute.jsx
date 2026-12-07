@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen text-gray-400">
+      <div className="flex h-[60vh] items-center justify-center text-sm text-zinc-500">
         Loading…
       </div>
     );

@@ -1,11 +1,18 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Droplet } from "lucide-react";
+import { Bell, Droplet, MapPin } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../services/supabaseClient";
 import LocationPicker from "../components/donor/LocationPicker";
+import { Button, Card, Field, Input, Logo, Segmented } from "../components/ui";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+
+const FEATURES = [
+  { icon: MapPin, title: "Matched by distance", text: "Only requests within reach of you." },
+  { icon: Droplet, title: "Compatible groups", text: "Every type that can safely give." },
+  { icon: Bell, title: "Live alerts", text: "SMS, email and in-app." },
+];
 
 export default function AuthPage() {
   const { signIn, signUp } = useAuth();
@@ -80,92 +87,147 @@ export default function AuthPage() {
     navigate("/dashboard");
   }
 
+  const isRegister = mode === "register";
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-gray-200 p-6">
-        <div className="flex flex-col items-center mb-6">
-          <Droplet className="w-8 h-8 fill-brand-600 text-brand-600" />
-          <h1 className="font-display font-bold text-xl mt-2">Blood Donor Network</h1>
-          <p className="text-sm text-gray-500">
-            {mode === "login" ? "Sign in to your account" : "Register as a donor"}
+    <div className="flex min-h-screen flex-wrap bg-zinc-50">
+      <section className="flex min-w-0 flex-[1_1_480px] flex-col justify-between gap-12 bg-zinc-900 px-8 py-10 text-zinc-50 sm:px-14 sm:py-12">
+        <Logo dark />
+
+        <div className="flex max-w-md flex-col gap-5">
+          <p className="text-xs font-medium uppercase tracking-[0.08em] text-blue-300">For donors and hospitals</p>
+          <h1 className="text-4xl font-bold leading-tight sm:text-[44px]">
+            The right donor, close by, when it matters.
+          </h1>
+          <p className="text-base leading-relaxed text-zinc-400">
+            RedThread connects hospitals with donors. A hospital posts a request; compatible donors nearby get an
+            alert by SMS and email, and pledge in one tap.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          {mode === "register" && (
-            <>
-              <input
-                required
-                placeholder="Full name"
-                value={form.fullName}
-                onChange={(e) => update("fullName", e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                required
-                placeholder="Phone"
-                value={form.phone}
-                onChange={(e) => update("phone", e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              />
-            </>
-          )}
+        <div className="grid max-w-lg grid-cols-1 gap-5 sm:grid-cols-3">
+          {FEATURES.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="flex flex-col gap-2">
+              <Icon className="h-5 w-5 text-blue-300" aria-hidden="true" />
+              <span className="text-sm font-semibold">{title}</span>
+              <span className="text-[13px] leading-snug text-zinc-400">{text}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
-          <input
-            required
-            type="email"
-            placeholder="Email"
-            value={form.email}
-            onChange={(e) => update("email", e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
-          />
-          <input
-            required
-            type="password"
-            placeholder="Password"
-            value={form.password}
-            onChange={(e) => update("password", e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+      <section className="flex min-w-0 flex-[1_1_520px] items-center justify-center px-4 py-12">
+        <Card className="flex w-full max-w-md flex-col gap-6 p-8">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-2xl font-semibold">{isRegister ? "Become a donor" : "Welcome back"}</h2>
+            <p className="text-sm text-zinc-500">
+              {isRegister
+                ? "It takes a minute. You can pause alerts any time."
+                : "Sign in to see requests near you."}
+            </p>
+          </div>
+
+          <Segmented
+            className="w-full"
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setError(null);
+            }}
+            options={[
+              { value: "login", label: "Sign in" },
+              { value: "register", label: "Register" },
+            ]}
           />
 
-          {mode === "register" && (
-            <>
-              <div>
-                <label className="text-sm font-medium text-gray-700">Blood group</label>
-                <select
-                  value={form.bloodGroup}
-                  onChange={(e) => update("bloodGroup", e.target.value)}
-                  className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                >
-                  {BLOOD_GROUPS.map((bg) => (
-                    <option key={bg} value={bg}>
-                      {bg}
-                    </option>
-                  ))}
-                </select>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {isRegister && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Full name">
+                  <Input
+                    required
+                    autoComplete="name"
+                    value={form.fullName}
+                    onChange={(e) => update("fullName", e.target.value)}
+                  />
+                </Field>
+                <Field label="Phone">
+                  <Input
+                    required
+                    type="tel"
+                    autoComplete="tel"
+                    value={form.phone}
+                    onChange={(e) => update("phone", e.target.value)}
+                  />
+                </Field>
               </div>
-              <LocationPicker value={location} onChange={setLocation} />
-            </>
-          )}
+            )}
 
-          {error && <p className="text-sm text-urgent">{error}</p>}
+            <Field label="Email">
+              <Input
+                required
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={form.email}
+                onChange={(e) => update("email", e.target.value)}
+              />
+            </Field>
+            <Field label="Password">
+              <Input
+                required
+                type="password"
+                autoComplete={isRegister ? "new-password" : "current-password"}
+                value={form.password}
+                onChange={(e) => update("password", e.target.value)}
+              />
+            </Field>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-2 bg-brand-600 hover:bg-brand-700 disabled:bg-gray-300 text-white font-semibold rounded-lg py-2.5 text-sm"
-          >
-            {submitting ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
-          </button>
-        </form>
+            {isRegister && (
+              <>
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 text-sm font-medium text-zinc-900">Blood group</legend>
+                  <div className="grid grid-cols-4 gap-2">
+                    {BLOOD_GROUPS.map((bg) => {
+                      const selected = form.bloodGroup === bg;
+                      return (
+                        <button
+                          key={bg}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => update("bloodGroup", bg)}
+                          className={`h-10 rounded-lg border text-sm font-semibold transition-colors ${
+                            selected
+                              ? "border-brand-600 bg-red-50 text-brand-600"
+                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                          }`}
+                        >
+                          {bg}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <LocationPicker value={location} onChange={setLocation} />
+              </>
+            )}
 
-        <button
-          onClick={() => setMode(mode === "login" ? "register" : "login")}
-          className="mt-4 text-sm text-gray-500 hover:text-brand-600 w-full text-center"
-        >
-          {mode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
-        </button>
-      </div>
+            {error && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {error}
+              </p>
+            )}
+
+            <Button type="submit" size="lg" disabled={submitting} className="mt-1 w-full">
+              {submitting ? "Please wait…" : isRegister ? "Create donor account" : "Sign in"}
+            </Button>
+          </form>
+
+          <p className="text-center text-[13px] text-zinc-500">
+            Hospital staff? Admin accounts are set up by the network team.
+          </p>
+        </Card>
+      </section>
     </div>
   );
 }

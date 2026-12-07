@@ -1,19 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { supabase } from "../services/supabaseClient";
 import CreateRequestModal from "../components/admin/CreateRequestModal";
-
-const STATUS_STYLES = {
-  open: "bg-blue-100 text-blue-700",
-  fulfilled: "bg-green-100 text-green-700",
-  cancelled: "bg-gray-100 text-gray-500",
-};
+import { Badge, Button, Card, Progress, REQUEST_STATUS_TONE, Segmented } from "../components/ui";
 
 export default function AdminDashboard() {
   const [requests, setRequests] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState("all");
 
   useEffect(() => {
     load();
@@ -30,41 +26,76 @@ export default function AdminDashboard() {
     setLoading(false);
   }
 
+  const shown = filter === "all" ? requests : requests.filter((r) => r.status === filter);
+
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 flex flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display font-bold text-2xl">Blood Requests</h1>
-        <button
-          onClick={() => setShowModal(true)}
-          className="flex items-center gap-1 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg px-4 py-2 text-sm"
-        >
-          <Plus className="w-4 h-4" />
-          New Request
-        </button>
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[28px] font-semibold">Blood requests</h1>
+          <p className="text-sm text-zinc-500">Create requests, alert donors and track pledges.</p>
+        </div>
+        <Button onClick={() => setShowModal(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New request
+        </Button>
       </div>
 
+      <Segmented
+        className="self-start"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "all", label: "All" },
+          { value: "open", label: "Open" },
+          { value: "fulfilled", label: "Fulfilled" },
+          { value: "cancelled", label: "Cancelled" },
+        ]}
+      />
+
       {loading ? (
-        <p className="text-sm text-gray-400">Loading…</p>
+        <Card className="h-64 animate-pulse bg-zinc-100" />
+      ) : shown.length === 0 ? (
+        <Card className="px-6 py-12 text-center text-sm text-zinc-500">No requests here yet.</Card>
       ) : (
-        <div className="flex flex-col gap-2">
-          {requests.map((r) => (
-            <Link
-              key={r.id}
-              to={`/requests/${r.id}`}
-              className="flex items-center justify-between bg-white border border-gray-200 rounded-xl px-4 py-3 hover:border-brand-300"
-            >
-              <div>
-                <p className="font-medium">{r.hospital_name}</p>
-                <p className="text-xs text-gray-500">
-                  {r.blood_group} · {r.units_fulfilled}/{r.units_required} units
-                </p>
-              </div>
-              <span className={`text-xs font-semibold px-2 py-1 rounded-full ${STATUS_STYLES[r.status]}`}>
-                {r.status}
-              </span>
-            </Link>
-          ))}
-        </div>
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-zinc-100">
+            {shown.map((r) => (
+              <li key={r.id}>
+                <Link
+                  to={`/requests/${r.id}`}
+                  className="flex flex-wrap items-center gap-4 px-5 py-4 transition-colors hover:bg-blue-50/50"
+                >
+                  <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-red-50 font-display text-sm font-bold text-brand-600">
+                    {r.blood_group}
+                  </span>
+                  <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-2 font-medium">
+                      {r.hospital_name}
+                      {r.urgency === "urgent" && <Badge tone="urgent">Urgent</Badge>}
+                    </span>
+                    <span className="text-xs text-zinc-500">
+                      Needed by {new Date(r.required_date).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <div className="flex w-40 items-center gap-2">
+                    <Progress
+                      value={(r.units_fulfilled / r.units_required) * 100}
+                      urgent={r.urgency === "urgent"}
+                    />
+                    <span className="whitespace-nowrap text-xs tabular-nums text-zinc-600">
+                      {r.units_fulfilled}/{r.units_required}
+                    </span>
+                  </div>
+                  <Badge tone={REQUEST_STATUS_TONE[r.status]} className="w-20 justify-center">
+                    {r.status}
+                  </Badge>
+                  <ChevronRight className="h-4 w-4 text-zinc-400" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
 
       {showModal && (

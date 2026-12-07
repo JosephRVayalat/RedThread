@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Radio } from "lucide-react";
 import { supabase } from "../../services/supabaseClient";
+import { Button } from "../ui";
 
 export default function BroadcastButton({ requestId }) {
   const [sending, setSending] = useState(false);
@@ -37,33 +38,29 @@ export default function BroadcastButton({ requestId }) {
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <button
-        onClick={handleBroadcast}
-        disabled={sending}
-        className="flex items-center gap-2 bg-urgent hover:bg-red-700 disabled:bg-gray-300 text-white font-semibold rounded-lg px-4 py-2 text-sm"
-      >
-        <Radio className="w-4 h-4" />
-        {sending ? "Broadcasting…" : "Broadcast Alert"}
-      </button>
+    <div className="flex flex-col gap-1.5">
+      <Button variant="secondary" onClick={handleBroadcast} disabled={sending} className="self-start">
+        <Radio className="h-4 w-4" aria-hidden="true" />
+        {sending ? "Sending alerts…" : "Alert nearby donors"}
+      </Button>
       {result?.notifiedCount === 0 && !result?.alreadyNotifiedCount && (
-        <p className="text-xs text-gray-500">No matching donors available nearby right now.</p>
+        <p className="text-xs text-zinc-500">No matching donors available nearby right now.</p>
       )}
       {result?.notifiedCount === 0 && result?.alreadyNotifiedCount > 0 && (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-zinc-500">
           All {result.alreadyNotifiedCount} eligible donors were already alerted. No new alerts sent.
         </p>
       )}
       {result?.notifiedCount > 0 && (
-        <p className="text-xs text-green-600">
+        <p className="text-xs text-green-700">
           Notified {result.notifiedCount} eligible donors
           {result.alreadyNotifiedCount > 0 && ` (${result.alreadyNotifiedCount} already alerted earlier)`}.
         </p>
       )}
       {result?.failedSends > 0 && (
-        <p className="text-xs text-amber-600">{result.failedSends} SMS/email sends failed. Check the function logs.</p>
+        <p className="text-xs text-amber-700">{result.failedSends} SMS/email sends failed. Check the function logs.</p>
       )}
-      {result?.error && <p className="text-xs text-urgent">{result.error}</p>}
+      {result?.error && <p className="text-xs text-red-700">{result.error}</p>}
     </div>
   );
 }
