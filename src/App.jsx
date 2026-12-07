@@ -7,6 +7,7 @@ import DonorDashboard from "./pages/DonorDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminAnalyticsPage from "./pages/AdminAnalyticsPage";
 import RequestDetailPage from "./pages/RequestDetailPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 function Home() {
   const { isAdmin } = useAuth();
@@ -20,6 +21,7 @@ export default function App() {
         <Navbar />
         <Routes>
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route
             path="/"
             element={

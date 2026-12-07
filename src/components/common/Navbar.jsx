@@ -32,8 +32,8 @@ export default function Navbar() {
     navigate("/auth");
   }
 
-  // The sign-in page has its own full-screen layout and logo.
-  if (pathname === "/auth") return null;
+  // The sign-in and reset pages have their own full-screen layout and logo.
+  if (pathname === "/auth" || pathname === "/reset-password") return null;
 
   const linkClass = ({ isActive }) =>
     cn(
