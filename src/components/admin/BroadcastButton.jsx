@@ -5,7 +5,7 @@ import { Button } from "../ui";
 
 export default function BroadcastButton({ requestId }) {
   const [sending, setSending] = useState(false);
-  const [result, setResult] = useState(null); // { notifiedCount } | { error }
+  const [result, setResult] = useState(null); // { notifiedCount } | { error, rateLimited }
 
   async function handleBroadcast() {
     setSending(true);
@@ -25,13 +25,17 @@ export default function BroadcastButton({ requestId }) {
       // On a non-2xx reply, supabase-js only says "Edge Function returned
       // a non-2xx status code"; the function's own message is in the body.
       let message = error.message;
+      const rateLimited = error.context?.status === 429;
       try {
         const body = await error.context?.json();
         if (body?.error) message = body.error;
       } catch {
         // body wasn't JSON; keep the generic message
       }
-      setResult({ error: message });
+      if (rateLimited && message === error.message) {
+        message = "You've sent too many alert broadcasts this hour. Please try again later.";
+      }
+      setResult({ error: message, rateLimited });
       return;
     }
     setResult(data);
@@ -60,7 +64,16 @@ export default function BroadcastButton({ requestId }) {
       {result?.failedSends > 0 && (
         <p className="text-xs text-amber-700">{result.failedSends} SMS/email sends failed. Check the function logs.</p>
       )}
-      {result?.error && <p className="text-xs text-red-700">{result.error}</p>}
+      {result?.broadcastLimit && result.broadcastsUsed >= result.broadcastLimit - 2 && (
+        <p className="text-xs text-zinc-500">
+          {result.broadcastsUsed} of {result.broadcastLimit} broadcasts used this hour.
+        </p>
+      )}
+      {result?.error && (
+        <p className={`text-xs ${result.rateLimited ? "text-amber-700" : "text-red-700"}`} role="alert">
+          {result.error}
+        </p>
+      )}
     </div>
   );
 }

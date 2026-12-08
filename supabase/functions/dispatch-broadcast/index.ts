@@ -15,6 +15,13 @@ const TWILIO_ACCOUNT_SID = Deno.env.get("TWILIO_ACCOUNT_SID");
 const TWILIO_AUTH_TOKEN = Deno.env.get("TWILIO_AUTH_TOKEN");
 const TWILIO_PHONE_NUMBER = Deno.env.get("TWILIO_PHONE_NUMBER");
 
+// How many broadcasts one admin may send per hour. Default 10.
+// To change it: supabase secrets set BROADCAST_LIMIT_PER_HOUR=20
+const BROADCAST_LIMIT_PER_HOUR = (() => {
+  const n = parseInt(Deno.env.get("BROADCAST_LIMIT_PER_HOUR") ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : 10;
+})();
+
 // Browsers call this function from the Vercel site, so every response
 // (including errors and the OPTIONS preflight) carries CORS headers.
 // Auth is a bearer token, not cookies, so a wildcard origin is safe.
@@ -22,13 +29,19 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Expose-Headers": "Retry-After",
 };
 
-function json(body: unknown, status = 200) {
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json", ...extraHeaders },
   });
+}
+
+function describeWait(seconds: number) {
+  const minutes = Math.ceil(seconds / 60);
+  return minutes <= 1 ? "about a minute" : `${minutes} minutes`;
 }
 
 function escapeHtml(s: string) {
@@ -95,7 +108,29 @@ serve(async (req) => {
       return json({ error: `Request is ${request.status}; only open requests can be broadcast` }, 409);
     }
 
-    // 3. Fetch eligible donors using the spatial function
+    // 3. Rate limit: at most BROADCAST_LIMIT_PER_HOUR broadcasts per
+    //    admin per hour. The count lives in the database
+    //    (broadcast_log), so it holds across function invocations.
+    const { data: slot, error: slotErr } = await supabase.rpc("claim_broadcast_slot", {
+      p_admin_id: userData.user.id,
+      p_request_id: requestId,
+      p_limit: BROADCAST_LIMIT_PER_HOUR,
+    });
+    if (slotErr) throw slotErr;
+    if (!slot?.allowed) {
+      const wait = Number(slot?.retry_after_seconds) || 60;
+      return json(
+        {
+          error: `You've reached the limit of ${BROADCAST_LIMIT_PER_HOUR} alert broadcasts per hour. Try again in ${describeWait(wait)}.`,
+          code: "rate_limited",
+          retryAfterSeconds: wait,
+        },
+        429,
+        { "Retry-After": String(wait) }
+      );
+    }
+
+    // 4. Fetch eligible donors using the spatial function
     const { data: donors, error: donorErr } = await supabase.rpc(
       "get_eligible_donors_for_request",
       { p_request_id: requestId }
@@ -103,7 +138,7 @@ serve(async (req) => {
     if (donorErr) throw donorErr;
     const eligible: any[] = donors ?? [];
 
-    // 4. In-app notifications, at most one per donor per request.
+    // 5. In-app notifications, at most one per donor per request.
     //    The unique index on notifications(user_id, request_id) plus
     //    ignoreDuplicates (ON CONFLICT DO NOTHING) means .select() only
     //    returns rows inserted by THIS call. Those donors, and only
@@ -125,7 +160,7 @@ serve(async (req) => {
     }
     const toAlert = eligible.filter((d) => newlyNotified.has(d.donor_id));
 
-    // 5. Send Email / SMS ONLY if urgency is URGENT, only to new donors.
+    // 6. Send Email / SMS ONLY if urgency is URGENT, only to new donors.
     //    A failed send is logged and counted but doesn't stop the rest.
     let failedSends = 0;
     if (request.urgency === "urgent") {
@@ -187,6 +222,8 @@ serve(async (req) => {
       notifiedCount: toAlert.length,
       alreadyNotifiedCount: eligible.length - toAlert.length,
       failedSends,
+      broadcastsUsed: slot.used,
+      broadcastLimit: slot.limit,
     });
   } catch (err: any) {
     console.error("dispatch-broadcast failed", err);
