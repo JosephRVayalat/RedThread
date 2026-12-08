@@ -124,8 +124,8 @@ You will need:
 ### 1. Get the code
 
 ```bash
-git clone https://github.com/JosephRVayalat/BloodDonor.git
-cd BloodDonor
+git clone https://github.com/JosephRVayalat/RedThread.git
+cd RedThread
 npm install
 ```
 
