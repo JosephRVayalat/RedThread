@@ -12,14 +12,17 @@ function Chips({ groups, highlight, dark }) {
             key={g}
             className={cn(
               "flex h-7 min-w-[2.5rem] items-center justify-center rounded-md px-1.5 text-xs font-semibold transition-colors",
-              on
+              on && g === highlight
                 ? dark
-                  ? "bg-red-500/20 text-red-200 ring-1 ring-red-400/40"
-                  : "bg-red-50 text-brand-600 ring-1 ring-red-200"
-                : dark
-                  ? "text-zinc-600"
-                  : "text-zinc-300",
-              on && g === highlight && (dark ? "bg-red-500/40 text-white" : "bg-brand-600 text-white ring-brand-600")
+                  ? "bg-red-500/50 text-white"
+                  : "bg-brand-600 text-white"
+                : on
+                  ? dark
+                    ? "bg-red-500/20 text-red-200 ring-1 ring-red-400/40"
+                    : "bg-red-50 text-brand-600 ring-1 ring-red-200"
+                  : dark
+                    ? "text-zinc-600"
+                    : "text-zinc-300"
             )}
           >
             {g}
@@ -67,7 +70,7 @@ export default function CompatibilityGuide({ group: fixedGroup, dark = false, cl
       )}
       <div className="flex flex-col gap-1.5">
         <span className={cn("text-xs font-medium uppercase tracking-wide", muted)}>
-          {group} can give to {gives.length === 8 ? "everyone" : ""}
+          {group} can give to{gives.length === 8 ? " everyone" : ""}
         </span>
         <Chips groups={gives} highlight={group} dark={dark} />
       </div>

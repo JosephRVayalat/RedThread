@@ -23,7 +23,7 @@ export default function UpcomingPledges({ pledges, onWithdraw, busy }) {
                 <span className="font-medium">{r.hospital_name}</span>
                 <span className="text-xs text-zinc-500">Needed by {formatDateTime(r.required_date)}</span>
               </Link>
-              <Badge tone={p.status === "confirmed" ? "info" : "warning"}>
+              <Badge tone={p.status === "confirmed" ? "info" : "warning"} className="normal-case">
                 {p.status === "confirmed" ? "Confirmed by hospital" : "Waiting for hospital"}
               </Badge>
               <Button variant="ghost" size="sm" onClick={() => onWithdraw(p)} disabled={busy === p.request_id}>
