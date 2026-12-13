@@ -1,19 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// ==============================================================
-// TODO (YOU): after `supabase functions deploy dispatch-broadcast`,
-// set these secrets so the function can actually send mail/SMS:
-//   supabase secrets set RESEND_API_KEY=... 
-//   supabase secrets set TWILIO_ACCOUNT_SID=... TWILIO_AUTH_TOKEN=... TWILIO_PHONE_NUMBER=...
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically
-// by the Supabase platform — you don't set those yourself.
-// Also update the `from` email below to a domain you've verified in Resend.
-// ==============================================================
+// Secrets (set with `supabase secrets set NAME=value`, see README):
+//   RESEND_API_KEY, RESEND_FROM          email alerts (RESEND_FROM must be
+//                                        on a domain verified in Resend)
+//   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER   SMS alerts
+//   APP_URL                              e.g. https://redthread.example.org,
+//                                        used for links in SMS and email
+//   BROADCAST_LIMIT_PER_HOUR             optional, default 10
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const TWILIO_ACCOUNT_SID = Deno.env.get("TWILIO_ACCOUNT_SID");
 const TWILIO_AUTH_TOKEN = Deno.env.get("TWILIO_AUTH_TOKEN");
 const TWILIO_PHONE_NUMBER = Deno.env.get("TWILIO_PHONE_NUMBER");
+const RESEND_FROM = Deno.env.get("RESEND_FROM") ?? "RedThread <alerts@donornetwork.org>";
+const APP_URL = (Deno.env.get("APP_URL") ?? "").replace(/\/+$/, "");
 
 // How many broadcasts one admin may send per hour. Default 10.
 // To change it: supabase secrets set BROADCAST_LIMIT_PER_HOUR=20
@@ -149,7 +150,7 @@ serve(async (req) => {
       const rows = eligible.map((d) => ({
         user_id: d.donor_id,
         request_id: requestId,
-        message: `URGENT BLOOD NEEDED: ${request.blood_group} required at ${request.hospital_name} (${d.distance_km} km away).`,
+        message: `${request.urgency === "urgent" ? "Urgent: " : ""}${request.blood_group} blood needed at ${request.hospital_name}, ${d.distance_km} km from you.`,
       }));
       const { data: inserted, error: insErr } = await supabase
         .from("notifications")
@@ -163,6 +164,7 @@ serve(async (req) => {
     // 6. Send Email / SMS ONLY if urgency is URGENT, only to new donors.
     //    A failed send is logged and counted but doesn't stop the rest.
     let failedSends = 0;
+    const link = APP_URL ? `${APP_URL}/requests/${requestId}` : "";
     if (request.urgency === "urgent") {
       const hospital = escapeHtml(request.hospital_name);
       const group = escapeHtml(request.blood_group);
@@ -181,7 +183,7 @@ serve(async (req) => {
                 body: new URLSearchParams({
                   To: donor.phone,
                   From: TWILIO_PHONE_NUMBER!,
-                  Body: `URGENT: Blood type ${request.blood_group} needed at ${request.hospital_name}. Respond via app now.`,
+                  Body: `RedThread URGENT: ${request.blood_group} blood needed at ${request.hospital_name} (${donor.distance_km} km). Pledge: ${link || "open the app"}`,
                 }),
               }
             );
@@ -202,10 +204,10 @@ serve(async (req) => {
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({
-                from: "alerts@donornetwork.org", // TODO (YOU): replace with your verified Resend sending domain
+                from: RESEND_FROM,
                 to: donor.email,
                 subject: `URGENT: Blood Donation Needed (${request.blood_group})`,
-                html: `<p>A patient urgently needs <strong>${group}</strong> blood at <strong>${hospital}</strong>.</p><p>You are ${donor.distance_km} km away. Please log into the app to pledge your support.</p>`,
+                html: `<p>A patient urgently needs <strong>${group}</strong> blood at <strong>${hospital}</strong>.</p><p>You are ${donor.distance_km} km away.</p>${link ? `<p><a href="${escapeHtml(link)}">Pledge to donate</a></p>` : "<p>Open RedThread to pledge.</p>"}`,
               }),
             });
             if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);

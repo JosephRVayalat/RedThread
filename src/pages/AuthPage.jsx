@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Bell, Droplet, MapPin } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../services/supabaseClient";
-import LocationPicker from "../components/donor/LocationPicker";
+import { LocationPicker } from "../components/map";
+import BloodGroupPicker from "../components/donor/BloodGroupPicker";
+import CompatibilityGuide from "../components/donor/CompatibilityGuide";
 import { Button, Card, Field, Input, Logo, Segmented } from "../components/ui";
-
-const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 const FEATURES = [
   { icon: MapPin, title: "Matched by distance", text: "Only requests within reach of you." },
@@ -15,8 +15,9 @@ const FEATURES = [
 ];
 
 export default function AuthPage() {
-  const { signIn, signUp } = useAuth();
+  const { user, signIn, signUp } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [mode, setMode] = useState("login"); // 'login' | 'register' | 'forgot'
   const [form, setForm] = useState({
     email: "",
@@ -54,7 +55,7 @@ export default function AuthPage() {
       const { error } = await signIn({ email: form.email, password: form.password });
       setSubmitting(false);
       if (error) return setError(error.message);
-      navigate("/");
+      navigate(state?.from ?? "/", { replace: true });
       return;
     }
 
@@ -70,34 +71,23 @@ export default function AuthPage() {
       password: form.password,
       fullName: form.fullName,
       phone: form.phone,
+      bloodGroup: form.bloodGroup,
+      location,
     });
-    if (signUpError) {
-      setSubmitting(false);
-      return setError(signUpError.message);
-    }
-
-    // Create the donor_profiles row (requires the auth trigger from the
-    // migration to have already created public.profiles for this user —
-    // see supabase/migrations comment on handle_new_user).
-    if (data.user) {
-      const { error: donorError } = await supabase.from("donor_profiles").insert({
-        id: data.user.id,
-        blood_group: form.bloodGroup,
-        location: `SRID=4326;POINT(${location.lng} ${location.lat})`,
-        formatted_address: location.address,
-      });
-      if (donorError) {
-        setSubmitting(false);
-        return setError(donorError.message);
-      }
-    }
-
     setSubmitting(false);
-    // TODO (YOU): if you enable "Confirm email" in Supabase Auth, there is
-    // no session yet at this point — show a "check your email" message
-    // instead of navigating straight to the dashboard.
+    if (signUpError) return setError(signUpError.message);
+
+    // With "Confirm email" on there is no session until the link is
+    // clicked; the donor profile is already saved by the database.
+    if (!data.session) {
+      setMode("login");
+      setNotice(`Almost there. We've sent a confirmation link to ${form.email}. Open it, then sign in.`);
+      return;
+    }
     navigate("/dashboard");
   }
+
+  if (user && !submitting) return <Navigate to={state?.from ?? "/"} replace />;
 
   const isRegister = mode === "register";
   const isForgot = mode === "forgot";
@@ -110,7 +100,7 @@ export default function AuthPage() {
 
   return (
     <div className="flex min-h-screen flex-wrap bg-zinc-50">
-      <section className="flex min-w-0 flex-[1_1_480px] flex-col justify-between gap-12 bg-zinc-900 px-8 py-10 text-zinc-50 sm:px-14 sm:py-12">
+      <section className="order-2 flex min-w-0 flex-[1_1_480px] flex-col justify-between gap-12 bg-zinc-900 md:order-none px-8 py-10 text-zinc-50 sm:px-14 sm:py-12">
         <Logo dark />
 
         <div className="flex max-w-md flex-col gap-5">
@@ -124,6 +114,11 @@ export default function AuthPage() {
           </p>
         </div>
 
+        <div className="hidden max-w-md flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/40 p-5 lg:flex">
+          <span className="text-sm font-semibold">Who can give to whom?</span>
+          <CompatibilityGuide dark />
+        </div>
+
         <div className="grid max-w-lg grid-cols-1 gap-5 sm:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, text }) => (
             <div key={title} className="flex flex-col gap-2">
@@ -135,8 +130,9 @@ export default function AuthPage() {
         </div>
       </section>
 
-      <section className="flex min-w-0 flex-[1_1_520px] items-center justify-center px-4 py-12">
-        <Card className="flex w-full max-w-md flex-col gap-6 p-8">
+      <section className="flex min-w-0 flex-[1_1_520px] flex-col items-center justify-center px-4 py-8 sm:py-12">
+        <Logo className="mb-6 self-start sm:self-center md:hidden" />
+        <Card className="flex w-full max-w-md flex-col gap-6 p-6 sm:p-8">
           <div className="flex flex-col gap-1.5">
             <h2 className="text-2xl font-semibold">
               {isForgot ? "Reset your password" : isRegister ? "Become a donor" : "Welcome back"}
@@ -224,29 +220,7 @@ export default function AuthPage() {
 
             {isRegister && (
               <>
-                <fieldset className="flex flex-col gap-2">
-                  <legend className="mb-2 text-sm font-medium text-zinc-900">Blood group</legend>
-                  <div className="grid grid-cols-4 gap-2">
-                    {BLOOD_GROUPS.map((bg) => {
-                      const selected = form.bloodGroup === bg;
-                      return (
-                        <button
-                          key={bg}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => update("bloodGroup", bg)}
-                          className={`h-10 rounded-lg border text-sm font-semibold transition-colors ${
-                            selected
-                              ? "border-brand-600 bg-red-50 text-brand-600"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-                          }`}
-                        >
-                          {bg}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
+                <BloodGroupPicker value={form.bloodGroup} onChange={(v) => update("bloodGroup", v)} />
                 <LocationPicker value={location} onChange={setLocation} />
               </>
             )}

@@ -1,161 +1,176 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Crosshair, Droplet, Home, MapPinOff, RefreshCw, UserRound } from "lucide-react";
 import { supabase } from "../services/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { useDonorLocation } from "../hooks/useDonorLocation";
-import AvailabilitySwitch from "../components/donor/AvailabilitySwitch";
+import { useMyPledges } from "../hooks/useMyPledges";
+import DonorStatusCard from "../components/donor/DonorStatusCard";
 import RequestCard from "../components/donor/RequestCard";
-import { CalendarDays, Check, Droplet, MapPin } from "lucide-react";
-import { Card, Segmented, StatCard } from "../components/ui";
+import UpcomingPledges from "../components/donor/UpcomingPledges";
+import { Button, EmptyState, Segmented, Skeleton, useToast } from "../components/ui";
 
 export default function DonorDashboard() {
-  const { user, profile } = useAuth();
+  const { profile, donorProfile } = useAuth();
+  const toast = useToast();
   const { coords, locate, locating, error: locError } = useDonorLocation();
-  const [donorProfile, setDonorProfile] = useState(null);
+  const { byRequest, active, busy, pledge, withdraw } = useMyPledges();
   const [requests, setRequests] = useState([]);
-  const [pledgedIds, setPledgedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
-  const [urgentOnly, setUrgentOnly] = useState(false);
+  const [filter, setFilter] = useState("all");
 
-  // Load the donor's own profile (for the availability switch + fallback location)
-  useEffect(() => {
-    if (!user) return;
-    supabase
-      .from("donor_profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single()
-      .then(({ data }) => setDonorProfile(data));
-  }, [user]);
-
-  // Ask for live geolocation on mount so the feed is distance-sorted
-  useEffect(() => {
-    locate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (!user || !coords) return;
-    loadRequests();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, coords]);
-
-  async function loadRequests() {
+  // Saved address by default; the device location only when asked.
+  const loadRequests = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase.rpc("get_eligible_requests_for_donor", {
-      p_donor_id: user.id,
-      p_lat: coords.lat,
-      p_lng: coords.lng,
+    const { data, error } = await supabase.rpc("get_requests_near_me", {
+      p_lat: coords?.lat ?? null,
+      p_lng: coords?.lng ?? null,
     });
-    if (error) console.error(error.message);
-    setRequests(data ?? []);
-
-    const { data: myPledges } = await supabase
-      .from("request_pledges")
-      .select("request_id")
-      .eq("donor_id", user.id);
-    setPledgedIds(new Set((myPledges ?? []).map((p) => p.request_id)));
+    if (error) toast.error("Couldn't load requests", error.message);
+    setRequests((data ?? []).map((r) => ({ ...r, id: r.request_id })));
     setLoading(false);
-  }
+  }, [coords, toast]);
+
+  useEffect(() => {
+    if (donorProfile) loadRequests();
+  }, [donorProfile?.id, loadRequests]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // New or changed requests appear without a refresh.
+  useEffect(() => {
+    if (!donorProfile) return;
+    const channel = supabase
+      .channel("donor-feed")
+      .on("postgres_changes", { event: "*", schema: "public", table: "blood_requests" }, () => loadRequests())
+      .subscribe();
+    return () => supabase.removeChannel(channel);
+  }, [donorProfile, loadRequests]);
 
   const firstName = profile?.full_name?.split(" ")[0];
-  const shown = urgentOnly ? requests.filter((r) => r.urgency === "urgent") : requests;
-  const lastDonated = donorProfile?.last_donated_at
-    ? new Date(donorProfile.last_donated_at).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : null;
+
+  if (!donorProfile) {
+    return (
+      <Page>
+        <h1 className="text-[28px] font-semibold">{firstName ? `Welcome, ${firstName}` : "Welcome"}</h1>
+        <EmptyState
+          icon={UserRound}
+          title="Finish your donor profile"
+          action={
+            <Link to="/profile">
+              <Button>Add blood group and location</Button>
+            </Link>
+          }
+        >
+          Add your blood group and where you live, and we'll show you requests nearby that you can help with.
+        </EmptyState>
+      </Page>
+    );
+  }
+
+  const urgentCount = requests.filter((r) => r.urgency === "urgent").length;
+  const shown = filter === "urgent" ? requests.filter((r) => r.urgency === "urgent") : requests;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
+    <Page>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-[28px] font-semibold">{firstName ? `Hello, ${firstName}` : "Your dashboard"}</h1>
           <p className="text-sm text-zinc-500">
-            {loading || locating
+            {loading
               ? "Finding requests near you…"
-              : `${requests.length} open ${requests.length === 1 ? "request matches" : "requests match"} your blood group nearby.`}
+              : requests.length === 0
+                ? "No one nearby needs your blood group right now."
+                : `${requests.length} open ${requests.length === 1 ? "request matches" : "requests match"} your blood group nearby.`}
           </p>
         </div>
-        {coords && (
-          <span className="flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-[13px] font-medium text-blue-700">
-            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            Using your current location
-          </span>
-        )}
       </div>
 
-      {locError && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          Couldn't get your location ({locError}). Enable location access to see nearby requests.
-        </p>
-      )}
+      <DonorStatusCard key={donorProfile.updated_at} donor={donorProfile} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {donorProfile ? (
-          <AvailabilitySwitch
-            donorId={user.id}
-            isAvailable={donorProfile.is_available}
-            onChange={(v) => setDonorProfile((p) => ({ ...p, is_available: v }))}
-          />
-        ) : (
-          <Card className="h-[106px] animate-pulse bg-zinc-100" />
-        )}
-        <StatCard
-          icon={CalendarDays}
-          label="Last donation"
-          value={lastDonated ?? "Not recorded"}
-          valueClassName="font-body text-base"
-          hint={lastDonated ? "From your donor profile" : "It will show here after your next donation"}
-        />
-        <StatCard
-          icon={Check}
-          label="Your pledges"
-          value={`${pledgedIds.size} active`}
-          valueClassName="font-body text-base"
-          hint="The hospital will contact you"
-        />
-      </div>
+      <UpcomingPledges pledges={active} onWithdraw={withdraw} busy={busy} />
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Requests near you</h2>
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-lg font-semibold">Requests near you</h2>
+            <span className="flex items-center gap-1.5 text-[13px] text-zinc-500">
+              {coords ? (
+                <>
+                  <Crosshair className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+                  Near your current location
+                </>
+              ) : (
+                <>
+                  <Home className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+                  Near your saved address
+                </>
+              )}
+              <button
+                type="button"
+                onClick={coords ? loadRequests : locate}
+                disabled={locating || loading}
+                className="ml-1 font-medium text-blue-700 hover:underline disabled:opacity-60"
+              >
+                {locating ? "Locating…" : coords ? "Refresh" : "Use current location"}
+              </button>
+            </span>
+            {locError && (
+              <span className="flex items-center gap-1.5 text-[13px] text-amber-700">
+                <MapPinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                Couldn't get your location, so we're using your saved address.
+              </span>
+            )}
+          </div>
           <Segmented
-            value={urgentOnly ? "urgent" : "all"}
-            onChange={(v) => setUrgentOnly(v === "urgent")}
+            value={filter}
+            onChange={setFilter}
             options={[
-              { value: "all", label: "All" },
-              { value: "urgent", label: "Urgent only" },
+              { value: "all", label: `All (${requests.length})` },
+              { value: "urgent", label: `Urgent (${urgentCount})` },
             ]}
           />
         </div>
 
-        {loading || locating ? (
+        {loading ? (
           <div className="flex flex-col gap-3">
             {[0, 1, 2].map((i) => (
-              <Card key={i} className="h-[116px] animate-pulse bg-zinc-100" />
+              <Skeleton key={i} className="h-[116px]" />
             ))}
           </div>
         ) : shown.length === 0 ? (
-          <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-            <Droplet className="h-6 w-6 text-blue-600" aria-hidden="true" />
-            <p className="font-medium">No {urgentOnly ? "urgent " : ""}requests near you right now</p>
-            <p className="text-sm text-zinc-500">We'll alert you as soon as a hospital nearby needs your blood group.</p>
-          </Card>
+          <EmptyState
+            icon={Droplet}
+            title={`No ${filter === "urgent" ? "urgent " : ""}requests near you right now`}
+            action={
+              <Button variant="outline" onClick={loadRequests}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Check again
+              </Button>
+            }
+          >
+            {donorProfile.is_available
+              ? "We'll alert you as soon as a hospital nearby needs your blood group."
+              : "Your alerts are paused. Turn them on above to hear about new requests."}
+          </EmptyState>
         ) : (
           <div className="flex flex-col gap-3">
             {shown.map((r) => (
               <RequestCard
-                key={r.request_id}
+                key={r.id}
                 request={r}
-                alreadyPledged={pledgedIds.has(r.request_id)}
-                onPledged={(id) => setPledgedIds((prev) => new Set(prev).add(id))}
+                pledge={byRequest.get(r.id)}
+                lastDonatedAt={donorProfile.last_donated_at}
+                busy={busy === r.id}
+                onPledge={pledge}
+                onWithdraw={withdraw}
               />
             ))}
           </div>
         )}
       </section>
-    </div>
+    </Page>
   );
+}
+
+function Page({ children }) {
+  return <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:py-8">{children}</div>;
 }

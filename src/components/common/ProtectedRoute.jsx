@@ -1,5 +1,6 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { PageLoader } from "./PageLoader";
 
 /**
  * Wrap any route element: <ProtectedRoute><DonorDashboard /></ProtectedRoute>
@@ -7,17 +8,10 @@ import { useAuth } from "../../context/AuthContext";
  */
 export default function ProtectedRoute({ children, adminOnly = false }) {
   const { user, isAdmin, loading } = useAuth();
+  const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="flex h-[60vh] items-center justify-center text-sm text-zinc-500">
-        Loading…
-      </div>
-    );
-  }
-
-  if (!user) return <Navigate to="/auth" replace />;
+  if (loading) return <PageLoader />;
+  if (!user) return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
   if (adminOnly && !isAdmin) return <Navigate to="/dashboard" replace />;
-
   return children;
 }
